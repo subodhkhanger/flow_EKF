@@ -1,0 +1,35 @@
+# Python bytecode
+__pycache__/
+*.py[cod]
+*$py.class
+
+# Virtual environments
+.venv/
+venv/
+env/
+
+# Packaging / build artefacts
+build/
+dist/
+*.egg-info/
+
+# OS-specific clutter
+.DS_Store
+
+# Generated evaluation assets
+results/
+plots/
+
+# Learned weights and datasets
+models/
+data/
+*.pt
+*.npz
+
+# Animation exports
+*.mp4
+*.gif
+*.png
+#pdf
+*.pdf
+Flow-Based Multi-Modal State Estimation for 2D Robot Localization.pdf
