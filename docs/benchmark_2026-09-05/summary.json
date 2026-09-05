@@ -1,0 +1,77 @@
+{
+  "protocol": {
+    "sequences": 96,
+    "steps": 100,
+    "simulation_seed": 7,
+    "split_seed": 17,
+    "training_seeds": [
+      17,
+      23,
+      41
+    ],
+    "epochs": 30,
+    "hidden_dim": 64,
+    "coupling_layers": 4,
+    "batch_size": 256,
+    "lr": 0.001,
+    "posterior_samples": 256,
+    "sampling_seed": 101,
+    "device": "cpu",
+    "threads": 1
+  },
+  "split_sizes": {
+    "train": 68,
+    "validation": 14,
+    "test": 14
+  },
+  "runs": [
+    {
+      "training_seed": 17,
+      "selected_epoch": 27,
+      "position_rmse_ekf": 0.07131202709050859,
+      "position_rmse_flow": 0.09991377083887369,
+      "ekf_log_prob": 4.505491148984427,
+      "flow_log_prob": 2.869490623474121,
+      "held_out": true,
+      "sequences": 14,
+      "steps": 100,
+      "samples": 256,
+      "seed": 101,
+      "context_schema": "ekf-prior-mean-upper-cov-measurement-v1",
+      "rmse_definition": "root mean squared error over both position coordinates",
+      "density_definition": "mean log density of the full four-dimensional state in original units"
+    },
+    {
+      "training_seed": 23,
+      "selected_epoch": 30,
+      "position_rmse_ekf": 0.07131202709050859,
+      "position_rmse_flow": 0.09344112044936372,
+      "ekf_log_prob": 4.505491148984427,
+      "flow_log_prob": 2.968212842941284,
+      "held_out": true,
+      "sequences": 14,
+      "steps": 100,
+      "samples": 256,
+      "seed": 101,
+      "context_schema": "ekf-prior-mean-upper-cov-measurement-v1",
+      "rmse_definition": "root mean squared error over both position coordinates",
+      "density_definition": "mean log density of the full four-dimensional state in original units"
+    },
+    {
+      "training_seed": 41,
+      "selected_epoch": 26,
+      "position_rmse_ekf": 0.07131202709050859,
+      "position_rmse_flow": 0.10323649174955765,
+      "ekf_log_prob": 4.505491148984427,
+      "flow_log_prob": 2.8936519622802734,
+      "held_out": true,
+      "sequences": 14,
+      "steps": 100,
+      "samples": 256,
+      "seed": 101,
+      "context_schema": "ekf-prior-mean-upper-cov-measurement-v1",
+      "rmse_definition": "root mean squared error over both position coordinates",
+      "density_definition": "mean log density of the full four-dimensional state in original units"
+    }
+  ]
+}

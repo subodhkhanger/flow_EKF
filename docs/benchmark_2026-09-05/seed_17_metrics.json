@@ -1,0 +1,193 @@
+{
+  "position_rmse_ekf": 0.07131202709050859,
+  "position_rmse_flow": 0.09991377083887369,
+  "ekf_log_prob": 4.505491148984427,
+  "flow_log_prob": 2.869490623474121,
+  "held_out": true,
+  "sequences": 14,
+  "steps": 100,
+  "samples": 256,
+  "seed": 101,
+  "context_schema": "ekf-prior-mean-upper-cov-measurement-v1",
+  "rmse_definition": "root mean squared error over both position coordinates",
+  "density_definition": "mean log density of the full four-dimensional state in original units",
+  "dataset_sha256": "c44bc6bcf0fdc69bef02d17ba0f88b121fd6897a43c7e053423e4164945f5e06",
+  "checkpoint_sha256": "ab0c16e0d9fc796d8b76fa7f7c86719ab2e8c72477d2e47435d8fec4a4163090",
+  "training_metadata": {
+    "context_schema": "ekf-prior-mean-upper-cov-measurement-v1",
+    "train_sha256": "3b35fe82ff8fc0e25bc5b2b989e028834fd84878aaa1f98582f103c18b08900e",
+    "validation_sha256": "af47303b65e4dee383b2a82641f006b9ced89d79622c97df0b450fc407cb3858",
+    "train_trajectories": [
+      "b9a57a80a2f7b5658519a5af359a039e0565185f0d3a3d7cc9875f8bbbe3f4e7",
+      "3d8afd0e61724d0e187f0ae0d8c000c7495efc518d9b7f988901b111b7aee2f9",
+      "58b582cdeb227447e5fac60c6a943fc2250397b8911f1e85f2314a26ed78706b",
+      "9669f093ad2805a86a579f7a566e5ac3cad9df497a7f73fbcb4445b2963ceb2b",
+      "7e4bc8d84903b10f5f6c5a22c8c201629454fe39e796f4b072fb4de66543ba8a",
+      "1fd9558506dae25f42ea4b4cbe238531feb5703e873a1491e7a51df833292033",
+      "c372c991f0759cdf86755144ec6eee36aa4a3837a41676d0aa21f416f0272bfc",
+      "2ff446c56cc841ff43bb865beb45016073f8ca5cd95ef4eaccef971239e1316c",
+      "6f4483c3b014b3b04cb693ff29cd6c18d86cf8941eb0b273487d1bef7017b407",
+      "599ed32b278ed2be5dbb1c55f9ea00ba8deef078504bfcbd00d770c7e77a7300",
+      "a3cf57e785556d8bdd31a2e76d20ba479cb6d48905d18060021be9949c715407",
+      "dd20f30b922e99851ee29ba3587d3a96261efde8832943d7155f1ceb49da642b",
+      "e025d952cbc7af587bd5d439b3fd8464b83fccf53691f1311f4d08017e3cfd23",
+      "9c67495d9cf32217b0becc659b9f40cbcb0beed7a1f76ffbcaeceab26226ae9d",
+      "0a0b9f8262c586a8913d56870ca032743059825e17fe227c77f96c503a1ef5b5",
+      "c16b67558ee0de8b07e8b5c6ef22e4cc66ed91d16856de53f3f62af82c54816f",
+      "8dbf7b556f477063282f1eec82992e16775caad21b70878e55961f5b0005b835",
+      "8b8261538920fff78eb68f5a021a2fde87f051afd9a524a6ef229d671a92f396",
+      "528c3063ff5b8f9c3800067f52e6a5c76c343dde74b2c169233a7f2f98ae13b1",
+      "f65404367f29cf5050cb3e5106a7fe687c36bc8ea497675ab99bf67c5e887d95",
+      "72d809403b83e6bd31c9ad259fcf5c46e3c995f4baf913d20a925b55b22e5b15",
+      "8f779fc92dd1bc3c269fca224024b7e5cb9fbe73fde83b052c81e264f8de7267",
+      "16afaad14ce58d265e982fff5248c03ee981d572eaaa2477cd84b612ebc5db8b",
+      "920a7aad07a3cd8326d4e601965cb042dd88d119b9685b6e67900b1c0ff4fe88",
+      "bd37210f7b152d17699d1a33b2290055117f46c6d6af04d244304a19812a3178",
+      "c969a99b957dd93cc0f40b59cdf2dd5717f93960905f906fafcf9072db6e97a3",
+      "2bed7f886e963d684850bb2848d2423ddd63ff007ba3cfa22b1f019c1bb2b5a2",
+      "504bfbbc6c8759be8c8f25963b9a3857ad0fe8e16fd9f5f36614e12de9572021",
+      "cabbd6173f602cba8e3d818b9714807e72fb750786ed888c913adfcc3c58a51c",
+      "7e36abb19eb9fc295529540cf6f1d8c6dbae973a162840bfefbaa6d671496836",
+      "19c1b75a096d9197ffb114d5af878c301b8f6d9130b2bac4bd0a2232a173bae0",
+      "e2f58d8ddc54b8da849cedd77f797d42004260891bc48fb07d6c9feeef13b455",
+      "8f19105f861dbdb510c5bef7466b62c062e6706b4a6b7a879bbcbde5724db508",
+      "1a3d5883ffc7fa1d901ccdda664887cc8788529581d0a22a89dec7349bcfd3a4",
+      "f2ca9fa8a01cb72aa1537291b78a2917c095bc167a3d12d4fe1e7becc92d3ee8",
+      "297a3f00399cbd5eae9740be87d64a0319a5a36a9e0e94fc7ef66c66ceae0149",
+      "d3a63b331dfe85e5020f6a0780716116cc1d4b2dcc11531c79a8855a5225d2de",
+      "fa5f70d2a7db0227f1ee784248038d92dc9c2857db8d5aa31f9f8f4a9d8367fa",
+      "c68ba259aba3c6946b22badbffd683e9055a38de128c6840867798bfd7d9ec7a",
+      "bb2bc49ada81d9ea3873409752f49309b047505a1ea06f305feec27ddf16bf82",
+      "4aaaecb4bef583bfb563f05f17bab0fa90a164643efc64d1283b3fcde4d62fd7",
+      "f42415de3bbe6207a54b64af62c70a1d68758357a38a99658156244e758d5663",
+      "522ca3975492843f7e35e820cee799e106782618c207cd2770f856233b933dc4",
+      "7919a901e8f79ef7ec05c38154110ab942162eee891a20faf1888feeccfa94a2",
+      "8590e69499318dbdae995a56118f98a45cd5dd56f0e5e0804197b344961faadf",
+      "41390586f3b00bf9195af37c7d13a13397570304bb2f1e75810c9ce228aa427b",
+      "9fb55045a7dd86cf02da3296760d70c767f465149368956f5db60b373de33c03",
+      "94de484c47d6a886421fe3ff62738496d3f9570cb0585331fdd915f9eccdbac2",
+      "8ac655bb16aaa40855ebd5438aac450a95571d35a78a8babb497c8cc6e8a78aa",
+      "c399fb1fa7dc3261f0f00f785d712c6f8a6dfe12d9627748525e6d7cb5305b5f",
+      "086b270b7a53b03ba92b5b43b710160e87db22c5e9f36adf38055ea42d8e9d7d",
+      "72d94550aaf6add4923630aa28aebbf56a558117288502159a75f79a5f055017",
+      "336fa35ef854082967ec35f514818f2e945838043d859e6885284a965cc6253c",
+      "2f6790eb3ea9c7f5d0f270cf13dea4e5b75b2e2936bbad7169bc1e4e7aeabd8b",
+      "cb02120f4a8ea9545e76ceda002b0378c82b6ddc54028056ef2cd5ffbeedf59d",
+      "772f1501d24d1ff08eee789ec8df7ec3b3ce67f0d49462795a165d8b369d21f4",
+      "4aa14259821edc438dc6926e1bfdaf32834e898c7daec6016298bbe5d53f6a89",
+      "93057a6d62c695d18e69e17a921bb70e8a68a652347ad720dfd8fc59a58caf08",
+      "22d4b9c7f77f1fd6016945d67ca8112cbe600b24574ec2fd4b4f9f47a640b1fb",
+      "6c10e07499c73fb8da63d8948c45029bda1135958e79368416b6260af83a8dc5",
+      "57c6d3191cad83cb90d59b1b24ab3c0549f1510a0e5bdba6e49d49a42248241d",
+      "e4a68481fab81dc908aa2c3260d3cf8692cd4dbff6aebea90bb837a1a0337d9a",
+      "fed77757450a9b91f5e1e65e3a87224cc8489e40c3db99d6219c9db4ba3ae683",
+      "76857718a55b8693e0f559a5e90984d65f37ed2ffccda03d8a0e6d8688d1aeea",
+      "8bb6a06dffc8c54b6c76201cb0397bf55c5b0a7f2396731a7e00acf186e11637",
+      "e3cc8b41fe73db9fded30a974be82edb2ccd0a2448739ff56ebbda2531c71892",
+      "e2649db305069a7a69fda317596549e9e56944315129bf3ab4762030ad1bb02e",
+      "ae934997a5f400d878f92497ad9f12de41116703feb99f428d2b849b3778852b"
+    ],
+    "validation_trajectories": [
+      "6e2de966708ad45e3843059d55546ac6bb8dcafa270e16cd9626b7b1aa24e43b",
+      "0fe09b70d923862a23a747d9575aad11c170ff360c97e689b20d11104b331e97",
+      "1a07f9dbfd14ca1b3ccba816b0607dd2a883a6d7f73fefd4929bcb4b7c3f5138",
+      "9e4710a817c1e712279dc56663f7d7f76db22bdf6db09964bcd5571f43095f50",
+      "b09dc1d468346d0e64735ffb2339376cefe472d709d639b1399743b9f0ac8862",
+      "ee399014b6ec3aa3060fbbdeb5c47a192cbcaed2b6a8e9ae0d76984c396ad3aa",
+      "aed4cde07413c7315d832e8ebb591e751eedff9216b7758d1058265595710d3c",
+      "1163ba507757a8e63c087ff87876c00dffe98eb13a8034a40034fcc8b12142a4",
+      "0e4789242fb5a372673bcdebd8acc9d8cf80fd23827127643bad6ad0cdc12bcb",
+      "a21172d294ecbdb829684b6a202248d6e9ef6e7e2778fef39644de535639ecdf",
+      "be20e86cc04a9433b0fce327a6a09e4eda18c90bdff60fe85eeddb175349e953",
+      "a7b1fb1e53067e8ae10b04e48146874ee2d8f950e7f59e883afc5bb0fa56f35b",
+      "8a60e224bef88f42f5585013e4ad91af0480c10588a038eeb744e17fc3be8013",
+      "892d5fd3f154698f311ec4933c5455b9b3a76ac70d7d20611049b0dc8f66efa9"
+    ],
+    "train_sequences": 68,
+    "validation_sequences": 14,
+    "model_signature": {
+      "dt": 0.1,
+      "process_noise_cov": [
+        [
+          0.0025000000000000005,
+          0.0,
+          0.0,
+          0.0
+        ],
+        [
+          0.0,
+          0.0025000000000000005,
+          0.0,
+          0.0
+        ],
+        [
+          0.0,
+          0.0,
+          0.0004,
+          0.0
+        ],
+        [
+          0.0,
+          0.0,
+          0.0,
+          0.0004
+        ]
+      ],
+      "measurement_noise_cov": [
+        [
+          0.09,
+          0.0
+        ],
+        [
+          0.0,
+          0.010000000000000002
+        ]
+      ],
+      "init_state_mean": [
+        -2.5,
+        0.0,
+        1.2,
+        0.0
+      ],
+      "init_state_cov": [
+        [
+          0.2,
+          0.0,
+          0.0,
+          0.0
+        ],
+        [
+          0.0,
+          0.2,
+          0.0,
+          0.0
+        ],
+        [
+          0.0,
+          0.0,
+          0.05,
+          0.0
+        ],
+        [
+          0.0,
+          0.0,
+          0.0,
+          0.05
+        ]
+      ]
+    },
+    "seed": 17,
+    "epochs": 30,
+    "selected_epoch": 27,
+    "git_revision": "f279f3dded0d6de688aa52e9540e0bcbcbebfc1f",
+    "git_dirty": false,
+    "python": "3.12.14",
+    "numpy": "2.3.5",
+    "torch": "2.14.0"
+  },
+  "timing": {
+    "ekf_context_seconds": 0.02798037499997008,
+    "flow_sampling_and_scoring_seconds": 0.5014515000002575,
+    "note": "Flow requires the EKF context stage as well."
+  }
+}

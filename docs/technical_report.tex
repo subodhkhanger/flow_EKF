@@ -1,0 +1,173 @@
+% !TEX program = xelatex
+\documentclass[10pt,a4paper]{article}
+\usepackage[a4paper,left=0.72in,right=0.72in,top=0.52in,bottom=0.55in]{geometry}
+\providecommand{\ReportFontRoot}{fonts}
+\usepackage[hidelinks]{hyperref}
+\usepackage{graphicx}
+\usepackage{xcolor,fontspec,setspace,microtype,amsmath,amssymb,booktabs,enumitem,titlesec,fancyhdr}
+\setmainfont[Path=\ReportFontRoot/lato/,BoldFont=Lato-Bol,ItalicFont=Lato-RegIta]{Lato-Reg}
+\setsansfont[Path=\ReportFontRoot/raleway/]{Raleway-Medium}
+\definecolor{primary}{HTML}{20252A}
+\definecolor{muted}{HTML}{5B6570}
+\definecolor{accent}{HTML}{1F4E79}
+\definecolor{rulecolor}{HTML}{AAB8C4}
+\hypersetup{pdftitle={Technical Writing Sample Flow Based Multimodal State Estimation},pdfauthor={Subodh Singh Khanger}}
+\setlength{\parindent}{0pt}
+\setlength{\parskip}{4.6pt}
+\setlength{\emergencystretch}{3em}
+\setstretch{1.02}
+\setlist[itemize]{leftmargin=1.3em,itemsep=1.5pt,topsep=2pt}
+\titlespacing{\section}{0pt}{7pt}{2.5pt}
+\titlespacing{\subsection}{0pt}{5pt}{1.5pt}
+\titleformat{\section}{\color{accent}\fontspec[Path=\ReportFontRoot/raleway/]{Raleway-SemiBold}\fontsize{11.5pt}{12.5pt}\selectfont}{}{0pt}{}[\vspace{-1.5pt}{\color{rulecolor}\titlerule[0.35pt]}]
+\titleformat{\subsection}{\color{primary}\bfseries\fontsize{10pt}{11pt}\selectfont}{}{0pt}{}
+\pagestyle{fancy}
+\fancyhf{}
+\fancyhead[L]{\fontsize{8pt}{9pt}\selectfont\color{muted}Subodh Singh Khanger | Technical Writing Sample}
+\fancyhead[R]{\fontsize{8pt}{9pt}\selectfont\color{muted}Flow-Based State Estimation}
+\fancyfoot[C]{\fontsize{8pt}{9pt}\selectfont\thepage}
+\renewcommand{\headrulewidth}{0.3pt}
+\color{primary}
+
+\begin{document}
+\fontsize{9.55pt}{11.0pt}\selectfont
+\begin{center}
+{\fontspec[Path=\ReportFontRoot/raleway/]{Raleway-SemiBold}\fontsize{17pt}{19pt}\selectfont Representing Multimodal Uncertainty in Nonlinear State Estimation}\\[4pt]
+{\fontsize{11pt}{12pt}\selectfont A Technical Project Report}\\[5pt]
+{\color{muted}Subodh Singh Khanger \enspace\textbar\enspace Revised 5 September 2026}\\[2pt]
+{\fontsize{8.5pt}{9.5pt}\selectfont\color{muted}Implementation: \href{https://github.com/subodhkhanger/flow_EKF/tree/f279f3dded0d6de688aa52e9540e0bcbcbebfc1f}{github.com/subodhkhanger/flow\_EKF}, revision \texttt{f279f3d}}
+\end{center}
+
+The measurement $x^2$ cannot distinguish positive from negative positions. Whether both explanations remain plausible depends on the prior and earlier observations. I examine this ambiguity with an Extended Kalman Filter (EKF) and a conditional RealNVP density model. A scalar example exposes a limitation of the EKF. A separate tracking experiment uses causal inputs and held-out trajectories. In that experiment, the EKF achieves lower position error and higher log density than all three trained flow models.
+
+\section{1. Tracking model and information available to the estimator}
+The state contains position and velocity, $\mathbf{x}_t=[x_t,y_t,v_{x,t},v_{y,t}]^\top$. With observed acceleration control $\mathbf{u}_t\in\mathbb{R}^2$, the simulator uses
+\[
+\mathbf{x}_t=F\mathbf{x}_{t-1}+G\mathbf{u}_t+\mathbf{w}_t,
+\qquad \mathbf{z}_t=h(\mathbf{x}_t)+\boldsymbol{\epsilon}_t,
+\qquad h(\mathbf{x}_t)=[x_t^2,y_t]^\top,
+\]
+where $\mathbf{w}_t\sim\mathcal{N}(0,Q)$ and $\boldsymbol{\epsilon}_t\sim\mathcal{N}(0,R)$ are independent across time and of the initial state and controls. For step size $\Delta t$,
+\[
+F=\begin{bmatrix}1&0&\Delta t&0\\0&1&0&\Delta t\\0&0&1&0\\0&0&0&1\end{bmatrix},
+\qquad
+G=\begin{bmatrix}\tfrac12\Delta t^2&0\\0&\tfrac12\Delta t^2\\\Delta t&0\\0&\Delta t\end{bmatrix}.
+\]
+The experiment uses 100 steps with $\Delta t=0.1$. Noise covariances are $Q=\operatorname{diag}(0.05^2,0.05^2,0.02^2,0.02^2)$ and $R=\operatorname{diag}(0.3^2,0.1^2)$. The initial mean is $[-2.5,0,1.2,0]^\top$ and its covariance is $\operatorname{diag}(0.2,0.2,0.05,0.05)$ [4].
+
+The filtering target is $p(\mathbf{x}_t\mid\mathbf{z}_{1:t},\mathbf{u}_{1:t})$, given the model and initial distribution. Controls and measurements are observed; the previous true state is hidden. The default prior strongly favours negative $x$, so observation symmetry alone does not establish a bimodal posterior.
+
+\section{2. EKF baseline}
+The transition is linear; only the observation needs linearisation. The EKF predicts its mean and covariance and evaluates the observation Jacobian at the predicted mean [1]:
+\[
+\boldsymbol{\mu}_t^-=F\boldsymbol{\mu}_{t-1}+G\mathbf{u}_t,
+\qquad P_t^-=FP_{t-1}F^\top+Q,
+\qquad
+H_t=\begin{bmatrix}2\mu_{x,t}^-&0&0&0\\0&1&0&0\end{bmatrix}.
+\]
+It then calculates
+\[
+S_t=H_tP_t^-H_t^\top+R,\qquad K_t=P_t^-H_t^\top S_t^{-1},\qquad
+\boldsymbol{\mu}_t=\boldsymbol{\mu}_t^-+K_t\bigl(\mathbf{z}_t-h(\boldsymbol{\mu}_t^-)\bigr).
+\]
+The innovation uses the nonlinear function $h$; its local linearisation enters through $H_t$. The implementation uses the Joseph covariance update,
+\[
+P_t=(I-K_tH_t)P_t^-(I-K_tH_t)^\top+K_tRK_t^\top,
+\]
+which is positive semidefinite in exact arithmetic for positive semidefinite input covariances and helps maintain numerical stability. The EKF still represents one Gaussian. A numerically stable covariance does not establish that this approximation captures the shape of a nonlinear posterior.
+
+\section{3. A case with an explicit bimodal posterior}
+To isolate the effect, consider the scalar measurement $z=x^2+\epsilon$ with $x\sim\mathcal{N}(0,s^2)$ and independent $\epsilon\sim\mathcal{N}(0,r)$, where $s^2,r>0$. Bayes' rule gives
+\[
+p(x\mid z)\propto\exp\!\left[-\frac{x^2}{2s^2}-\frac{(z-x^2)^2}{2r}\right],
+\qquad
+\frac{\mathrm{d}}{\mathrm{d}x}\log p(x\mid z)
+=x\left[-\frac{1}{s^2}+\frac{2(z-x^2)}{r}\right].
+\]
+For $z>r/(2s^2)$, zero is a local minimum and the modes are $x_{\mathrm{mode}}=\pm\sqrt{z-r/(2s^2)}$.
+At equality, the posterior has a single flat-topped maximum at zero; below the threshold, zero is its only mode. In the bimodal case, an EKF linearised at the zero prior mean has $H=0$ and $K=0$: it leaves both mean and variance unchanged despite the informative observation. The failure is clearest in the distribution's shape, since symmetry also makes the exact posterior mean zero.
+
+For $s^2=1$, $r=0.09$, and $z=4$, the exact mode locations are approximately $\pm1.988718$. A grid with spacing $5\times10^{-5}$ on $[-4,4]$ locates them at $\pm1.9887$. Figure 1 shows this scalar posterior alongside the EKF approximation. This controlled example changes the prior from the tracking defaults; it is not a result from fitting the flow.
+\begin{center}
+\includegraphics[width=0.92\linewidth]{scalar_posterior.pdf}\\[-1pt]
+{\fontsize{8.3pt}{9.5pt}\selectfont\textbf{Figure 1.} Scalar update with $z=4$. The posterior curve is normalised by numerical integration over $[-4,4]$. The EKF remains $\mathcal{N}(0,1)$ because the observation derivative vanishes at its prior mean.}
+\end{center}
+The posterior mean is optimal under expected squared-error loss even when it lies between modes. For an equal mixture concentrated at $-a$ and $+a$, estimating zero incurs expected squared error $a^2$, whereas always selecting $+a$ incurs $2a^2$. Thus, point error and recovery of separated modes answer different questions. A density estimate needs evaluation beyond its mean.
+
+\section{4. Conditional RealNVP model}
+The learned estimator uses the 16-dimensional context $\mathbf{c}_t=[(\boldsymbol{\mu}_t^-)^\top,\operatorname{vech}_{u}(P_t^-)^\top,\mathbf{z}_t^\top]^\top$. Here $\operatorname{vech}_{u}$ lists the ten upper-triangular covariance entries in row order. The predicted mean and covariance come from a reference EKF before its current measurement update. A conditional RealNVP transforms a standard Gaussian latent $\mathbf{r}\in\mathbb{R}^4$ into a state, $\mathbf{x}_t=g_\theta(\mathbf{r};\mathbf{c}_t)$, with conditional log density [2]
+\[
+\log p_\theta(\mathbf{x}_t\mid\mathbf{c}_t)
+=\log\phi_4\!\left(g_\theta^{-1}(\mathbf{x}_t;\mathbf{c}_t)\right)
++\log\left|\det\frac{\partial g_\theta^{-1}(\mathbf{x}_t;\mathbf{c}_t)}{\partial\mathbf{x}_t}\right|,
+\]
+where $\phi_4$ is the standard four-dimensional Gaussian density. Exact evaluation refers to the fitted model density; it does not imply that the fitted model equals the filtering posterior.
+
+The benchmark uses four alternating affine coupling layers with hidden width 64. For retained coordinates $\mathbf{a}$ and transformed coordinates $\mathbf{b}$, a layer computes
+\[
+\mathbf{a}'=\mathbf{a},\qquad
+\mathbf{b}'=\mathbf{b}\odot\exp\bigl(\mathbf{s}_\theta(\mathbf{a},\mathbf{c})\bigr)+\mathbf{t}_\theta(\mathbf{a},\mathbf{c}).
+\]
+Its inverse subtracts the translation and multiplies by $\exp(-\mathbf{s}_\theta)$. The log determinant is the sum of the transformed log scales. Each scale and translation network has two hidden ReLU layers; a hyperbolic tangent bounds each log scale. Training minimises negative conditional log likelihood using Adam. Checkpoints record weights, configuration, training-only normalisation, data fingerprints, seeds and the selected validation epoch [4].
+
+For standardised state coordinates $\widetilde{x}_j=(x_j-m_j)/\sigma_j$, the implemented density correction is
+\[
+\log p_\theta(\mathbf{x}\mid\mathbf{c})
+=\log\widetilde{p}_\theta(\widetilde{\mathbf{x}}\mid\widetilde{\mathbf{c}})-\sum_{j=1}^{4}\log\sigma_j.
+\]
+The effective standard deviations are clamped away from zero. Context normalisation introduces no additional determinant for the density of the state conditional on that context. Inference maps Gaussian samples through the flow and reverses state normalisation before estimating moments.
+
+The flow can express separate modes if training learns them. It does not carry its sampled distribution into the next prediction: the reference EKF continues its own recursion. This is an EKF-conditioned density estimator, not a standalone recursive flow filter. Its context includes uncertainty but compresses earlier measurements into one Gaussian summary. More samples reduce Monte Carlo error in estimated moments; they do not improve the fitted density.
+
+\section{5. Matching training, inference and evaluation}
+Earlier code trained on a stored ``prior'' computed from the previous true state, $F\mathbf{x}_{t-1}^{\mathrm{true}}+G\mathbf{u}_t$, while recursive inference used an estimated state. It also reconstructed different contexts for log-density scores and plots. I replaced these paths with one causal EKF routine used by both training and evaluation. At time $t$, it uses the initial distribution, controls through $t$, and measurements through $t-1$ to construct the predicted mean and covariance. The current measurement completes the context. Hidden states enter only as supervised targets and evaluation labels.
+
+Complete trajectories are split before fitting the model or normalisation. Validation selects the epoch with lowest negative log likelihood; test trajectories are excluded from both fitting and selection. Evaluation rejects overlaps with recorded training or validation trajectories by default. Saved contexts and sampling seeds are reused by scoring and posterior plots. Legacy checkpoints lack this context schema and must be retrained.
+
+For $N$ trajectories of $T$ steps and position $\mathbf{p}_{nt}=(x_{nt},y_{nt})$, coordinate RMSE is
+\[
+\operatorname{RMSE}_{\mathrm{coord}}
+=\sqrt{\frac{1}{2NT}\sum_{n=1}^{N}\sum_{t=1}^{T}\|\widehat{\mathbf{p}}_{nt}-\mathbf{p}_{nt}\|_2^2}.
+\]
+The flow estimate is its sample mean. Error curves use the same definition at each time step. The log-density score is the mean of $\log p(\mathbf{x}_{nt}^{\mathrm{true}}\mid\mathbf{c}_{nt})$ over all trajectory steps, evaluated in the original four state coordinates. The EKF score uses its updated Gaussian. Higher is better; this score can be positive because a continuous density can exceed one.
+
+Logarithmic scoring is strictly proper: its expected value under the true distribution is maximised by the true density [3]. However, an average log density does not establish calibration or mode recovery. A missed sign mode requires comparison with a posterior reference that actually assigns substantial mass to both signs. Ground-truth state samples are labels, not an exact posterior reference.
+
+\section{6. Verification and experimental protocol}
+All 23 regression tests pass on CPU with Python 3.12.14, NumPy 2.3.5 and PyTorch 2.14.0. They check that hidden states, stored truth-derived priors and future observations cannot alter earlier contexts; training and evaluation construct the same contexts; and scores and plotted samples use the recorded inference inputs. Further checks cover disjoint splits, training-only normalisation, repeatable evaluation, flow inversion and log-determinant cancellation, rejection of incompatible artifacts, and actual parameter updates when a training set is smaller than one batch. These are bounded checks, not a proof of correctness.
+
+The fixed experiment generates 96 independent trajectories of 100 steps using simulation seed 7 and the model parameters in section 1. Split seed 17 assigns 68 trajectories to training, 14 to validation and 14 to test. Each flow trains for 30 epochs with Adam, learning rate $10^{-3}$, batch size 256, four coupling layers and hidden width 64. Training seeds are 17, 23 and 41. Validation selects epochs 27, 30 and 26, respectively.
+
+Each test posterior uses 256 samples. Its sampling seed is $101+nT+t$, with zero-based trajectory index $n$ and step index $t$. Computation uses one CPU thread. The repository records the protocol, metrics and training histories [4]; code revision \texttt{f279f3d} was clean when the experiment ran.
+
+\section{7. Held-out results and their limits}
+\begin{center}
+\fontsize{9pt}{10.4pt}\selectfont
+\begin{tabular}{lcc}
+\toprule
+\textbf{Estimator} & \textbf{Position coordinate RMSE} & \textbf{Mean full-state log density}\\
+\midrule
+EKF & 0.07131 & 4.50549\\
+Flow, training seed 17 & 0.09991 & 2.86949\\
+Flow, training seed 23 & 0.09344 & 2.96821\\
+Flow, training seed 41 & 0.10324 & 2.89365\\
+\bottomrule
+\end{tabular}\\[3pt]
+{\fontsize{8.3pt}{9.5pt}\selectfont\textbf{Table 1.} One shared held-out set of 14 trajectories, each with 100 steps. Lower RMSE and higher log density are better. The three flow rows vary training randomness, not the test set.}
+\end{center}
+The EKF is better on both measures in every run. This experiment does not show a benefit from the learned density. The initial distribution favours one sign; substantial sequential posterior mass on both signs has not been established. The scalar failure in section 3 therefore does not predict a flow advantage in these tracking runs.
+
+The three seeds vary training randomness on one split; they do not provide a generalisation confidence interval. Flow means include Monte Carlo error, whereas log densities are evaluated directly. Training budget, sample count and capacity were not varied independently. Calibration, mode recovery and real-robot performance remain untested.
+
+A next experiment would specify a symmetric initial prior and compare sequential posteriors against a converged particle reference. Region coverage and size, mass on each sign, and sample-count sensitivity would distinguish density quality from point estimation. It would need a fresh test set after any tuning informed by these results.
+
+\section{8. Conclusion}
+A squared observation can produce two posterior modes while a zero-mean EKF makes no update. The held-out tracking experiment nevertheless favours the EKF. Consistent inputs and scores make that distinction measurable. Establishing a flow advantage requires testing sustained ambiguity and evaluating the full posterior against a numerical reference.
+
+\section{References}
+\fontsize{8.2pt}{9.4pt}\selectfont\raggedright
+[1] S. J. Julier and J. K. Uhlmann. Unscented filtering and nonlinear estimation. \textit{Proceedings of the IEEE}, 92(3), pp.\ 401 to 422, 2004. \href{https://doi.org/10.1109/JPROC.2003.823141}{doi:10.1109/JPROC.2003.823141}.\par
+[2] L. Dinh, J. Sohl-Dickstein, and S. Bengio. Density estimation using Real NVP. \textit{ICLR}, 2017. \href{https://arxiv.org/abs/1605.08803}{arXiv:1605.08803}.\par
+[3] T. Gneiting and A. E. Raftery. Strictly proper scoring rules, prediction, and estimation. \textit{JASA}, 102(477), pp.\ 359 to 378, 2007. \href{https://doi.org/10.1198/016214506000001437}{doi:10.1198/016214506000001437}.\par
+[4] Subodh Singh Khanger. \textit{Flow-Based Multi-Modal State Estimation for 2D Robot Localization}. \href{https://github.com/subodhkhanger/flow_EKF/tree/f279f3dded0d6de688aa52e9540e0bcbcbebfc1f}{Public repository}, revision \texttt{f279f3d}, accessed 5 September 2026.
+\end{document}

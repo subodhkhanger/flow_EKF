@@ -39,6 +39,19 @@ python run_benchmark.py --output-dir results/benchmark
 
 This records all run settings and results. It does not tune on the test split or claim that the flow should outperform the EKF.
 
+## Recorded benchmark
+
+The [technical report](docs/technical_report.pdf) and [machine-readable evidence](docs/benchmark_2026-09-05/README.md) report a fixed experiment with 68 training, 14 validation and 14 test trajectories of 100 steps each. Training seeds are 17, 23 and 41. All runs share the test set.
+
+| Estimator | Position coordinate RMSE | Mean full-state log density |
+| --- | ---: | ---: |
+| EKF | 0.07131 | 4.50549 |
+| Flow, seed 17 | 0.09991 | 2.86949 |
+| Flow, seed 23 | 0.09344 | 2.96821 |
+| Flow, seed 41 | 0.10324 | 2.89365 |
+
+The EKF performs better on both measures. This result does not establish a benefit from the learned density, calibration or recovery of separate posterior modes. The three seeds reflect training randomness on one split, not independent simulation replications.
+
 ## What is saved
 
 - `models/flow_filter.pt`: selected model, schema and training provenance.
