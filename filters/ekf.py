@@ -63,7 +63,7 @@ class ExtendedKalmanFilter:
 
         H = self.H_jac(self.mean)
         S = H @ self.cov @ H.T + self.R
-        K = self.cov @ H.T @ np.linalg.inv(S)
+        K = np.linalg.solve(S, H @ self.cov).T
 
         innovation = measurement - self.h(self.mean)
         self.mean = self.mean + K @ innovation
@@ -71,5 +71,6 @@ class ExtendedKalmanFilter:
         # Joseph formulation to keep symmetry
         self.cov = (I - K @ H) @ self.cov @ (I - K @ H).T + K @ self.R @ K.T
 
+        self.cov = 0.5 * (self.cov + self.cov.T)
         return self.mean, self.cov
 

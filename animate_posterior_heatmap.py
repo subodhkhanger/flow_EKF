@@ -10,17 +10,12 @@ from matplotlib import animation
 from matplotlib.colors import Normalize
 
 from flows import FlowBasedFilter
+from evaluation_artifacts import load_evaluation, posterior_samples
 
 
 def parse_args() -> argparse.Namespace:
     parser = argparse.ArgumentParser(
         description="Animate EKF vs flow posterior heatmaps over time."
-    )
-    parser.add_argument(
-        "--dataset",
-        type=Path,
-        default=Path("data/simulation.npz"),
-        help="Path to the simulator dataset (NPZ).",
     )
     parser.add_argument(
         "--results",
@@ -70,28 +65,7 @@ def parse_args() -> argparse.Namespace:
         default=Path("plots/posterior_heatmap_animation.mp4"),
         help="Destination for the animation (mp4 or gif).",
     )
-    parser.add_argument(
-        "--use-dataset-priors",
-        action="store_true",
-        help="Condition the flow on stored simulator priors instead of recursive flow estimates.",
-    )
     return parser.parse_args()
-
-
-def load_sequence(
-    dataset_path: Path,
-    results_path: Path,
-    sequence_index: int,
-) -> Tuple[np.ndarray, np.ndarray, np.ndarray, np.ndarray, np.ndarray]:
-    dataset = np.load(dataset_path)
-    results = np.load(results_path)
-
-    states = dataset["states"][sequence_index]
-    priors = dataset["priors"][sequence_index]
-    measurements = dataset["measurements"][sequence_index]
-    ekf_means = results["ekf_means"][sequence_index]
-    ekf_covs = results["ekf_covs"][sequence_index]
-    return states, priors, measurements, ekf_means, ekf_covs
 
 
 def gaussian_pdf(
@@ -127,14 +101,15 @@ def histogram_density(
 
 def main() -> None:
     args = parse_args()
-    states, priors, measurements, ekf_means, ekf_covs = load_sequence(
-        args.dataset, args.results, args.sequence_index
-    )
-
+    results = load_evaluation(args.results, args.flow_checkpoint)
+    seq = args.sequence_index
+    states = results["ground_truth"][seq]
+    ekf_means, ekf_covs = results["ekf_means"][seq], results["ekf_covs"][seq]
     flow_model = FlowBasedFilter.load(str(args.flow_checkpoint))
-    num_steps = states.shape[0]
-
-    all_points = np.concatenate([states[:, :2], ekf_means[:, :2]], axis=0)
+    num_steps = len(states)
+    frame_samples = [posterior_samples(flow_model, results, seq, t, args.samples) for t in range(num_steps)]
+    # Include sampled support in the bounds; do not hide an alternate sign mode.
+    all_points = np.concatenate([states[:, :2], ekf_means[:, :2]] + [x[:, :2] for x in frame_samples])
     x_min, y_min = all_points.min(axis=0) - 0.5
     x_max, y_max = all_points.max(axis=0) + 0.5
 
@@ -148,7 +123,9 @@ def main() -> None:
     fig, (ax_ekf, ax_flow) = plt.subplots(
         1, 2, figsize=(10, 4), sharex=True, sharey=True, constrained_layout=True
     )
-    norm = Normalize(vmin=0.0, vmax=None)
+    ekf_frames = [gaussian_pdf(grid_x, grid_y, ekf_means[t, :2], ekf_covs[t]) for t in range(num_steps)]
+    flow_frames = [histogram_density(x, x_edges, y_edges) for x in frame_samples]
+    norm = Normalize(vmin=0.0, vmax=max(float(x.max()) for x in ekf_frames + flow_frames))
 
     ekf_img = ax_ekf.imshow(
         np.zeros((grid_size, grid_size)),
@@ -185,22 +162,8 @@ def main() -> None:
         return ekf_img, flow_img, time_text, scatter_gt
 
     def update(frame: int):
-        mean = ekf_means[frame, :2]
-        cov = ekf_covs[frame]
-        density_ekf = gaussian_pdf(grid_x, grid_y, mean, cov)
-        ekf_img.set_data(density_ekf)
-        norm.vmax = max(norm.vmax or 0.0, density_ekf.max())
-
-        if args.use_dataset_priors:
-            prior_mean = priors[frame]
-        else:
-            prior_mean = ekf_means[frame - 1] if frame > 0 else priors[0]
-        measurement = measurements[frame]
-        context = np.concatenate([prior_mean, measurement], axis=-1)
-        samples = flow_model.sample(context, num_samples=args.samples)
-        density_flow = histogram_density(samples, x_edges, y_edges)
-        flow_img.set_data(density_flow)
-        norm.vmax = max(norm.vmax, density_flow.max())
+        ekf_img.set_data(ekf_frames[frame])
+        flow_img.set_data(flow_frames[frame])
 
         scatter_gt.set_data([states[frame, 0]], [states[frame, 1]])
         time_text.set_text(f"timestep = {frame}")

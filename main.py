@@ -1,42 +1,18 @@
 from __future__ import annotations
 
 import argparse
+import json
+import time
+import torch
 from pathlib import Path
-from typing import Dict, Tuple
 
 import numpy as np
 
-from filters import ExtendedKalmanFilter
 from flows import FlowBasedFilter
 from simulation import SimulationConfig, RobotSimulator
-
-
-def make_motion_functions(config: SimulationConfig):
-    F, G = config.motion_matrix()
-
-    def motion_fn(state: np.ndarray, control: np.ndarray) -> np.ndarray:
-        return F @ state + G @ control
-
-    def motion_jac(state: np.ndarray, control: np.ndarray) -> np.ndarray:
-        return F
-
-    return motion_fn, motion_jac
-
-
-def initialize_config_from_dataset(data: Dict[str, np.ndarray]) -> SimulationConfig:
-    process_noise_cov = data["process_noise_cov"]
-    measurement_noise_cov = data["measurement_noise_cov"]
-    process_std = np.sqrt(np.diag(process_noise_cov))
-    measurement_std = np.sqrt(np.diag(measurement_noise_cov))
-
-    return SimulationConfig(
-        dt=float(data["dt"]),
-        sequence_length=int(data["states"].shape[1]),
-        process_noise_std=process_std,
-        measurement_noise_std=measurement_std,
-        init_state_mean=data["init_state_mean"],
-        init_state_cov=data["init_state_cov"],
-    )
+from filtering import CONTEXT_SCHEMA, CONTEXT_DIM, run_reference_filter
+from experiment_data import load_dataset, trajectory_fingerprints, file_sha256, model_signature
+from metrics import gaussian_log_density
 
 
 def run_simulation(args: argparse.Namespace) -> None:
@@ -53,131 +29,69 @@ def run_simulation(args: argparse.Namespace) -> None:
     print(f"Wrote dataset to {output_path}")
 
 
-def gaussian_log_prob(x: np.ndarray, mean: np.ndarray, cov: np.ndarray) -> float:
-    d = mean.size
-    diff = x - mean
-    inv_cov = np.linalg.inv(cov)
-    log_det = np.linalg.slogdet(cov)[1]
-    return float(
-        -0.5 * (diff.T @ inv_cov @ diff + log_det + d * np.log(2 * np.pi))
-    )
+def gaussian_log_prob(x, mean, cov):
+    return gaussian_log_density(x, mean, cov)
 
 
-def evaluate_dataset(
-    dataset_path: Path,
-    flow_checkpoint: Path,
-    results_dir: Path,
-    device: str = "cpu",
-    samples: int = 512,
-    use_dataset_priors: bool = False,
-) -> Dict[str, float]:
-    data = np.load(dataset_path)
-    config = initialize_config_from_dataset(data)
-    motion_fn, motion_jac = make_motion_functions(config)
-
-    measurement_fn = RobotSimulator.measurement_function
-    measurement_jac = RobotSimulator.measurement_jacobian
-
-    ekf = ExtendedKalmanFilter(
-        dim_x=config.init_state_mean.size,
-        dim_z=data["measurements"].shape[-1],
-        motion_fn=motion_fn,
-        motion_jacobian=motion_jac,
-        measurement_fn=measurement_fn,
-        measurement_jacobian=measurement_jac,
-        process_noise=config.process_noise_cov,
-        measurement_noise=config.measurement_noise_cov,
-    )
-    ekf.initialize(config.init_state_mean, config.init_state_cov)
-
-    flow_model = FlowBasedFilter.load(
-        str(flow_checkpoint), device=device
-    )
-
+def evaluate_dataset(dataset_path, flow_checkpoint, results_dir, device="cpu", samples=512,
+                     use_dataset_priors=False, seed=17, allow_seen_data=False):
+    if use_dataset_priors:
+        raise ValueError("Truth-derived priors are not valid filtering inputs. Retrain using train_flow.py.")
+    if samples < 2 or seed < 0:
+        raise ValueError("At least two samples and a nonnegative seed are required.")
+    data = load_dataset(dataset_path)
+    model = FlowBasedFilter.load(str(flow_checkpoint), device=device)
+    if model.config.context_schema != CONTEXT_SCHEMA or model.config.context_dim != CONTEXT_DIM:
+        raise ValueError("Incompatible context schema. Retrain using causal EKF priors and covariances.")
+    metadata = model.training_metadata
+    if not metadata.get("train_trajectories") or not metadata.get("validation_trajectories"):
+        raise ValueError("Checkpoint lacks training/validation provenance. Retrain with train_flow.py.")
+    seen = set(metadata["train_trajectories"]) | set(metadata["validation_trajectories"])
+    overlap = seen & set(trajectory_fingerprints(data))
+    if overlap and not allow_seen_data:
+        raise ValueError("Evaluation overlaps training or validation trajectories. Use a held-out test split.")
+    if metadata.get("model_signature") != model_signature(data):
+        raise ValueError("Dataset model differs from the model used for training.")
+    start = time.perf_counter()
+    contexts, ekf_means, ekf_covs = run_reference_filter(data)
+    ekf_seconds = time.perf_counter() - start
     states = data["states"]
-    controls = data["controls"]
-    measurements = data["measurements"]
-    priors = data["priors"]
-
-    num_sequences, num_steps, state_dim = states.shape
-    measurement_dim = measurements.shape[-1]
-
-    ekf_means = np.zeros_like(states)
-    ekf_covs = np.zeros((num_sequences, num_steps, state_dim, state_dim))
-    flow_means = np.zeros_like(states)
-    flow_covs = np.zeros_like(ekf_covs)
-
-    for seq in range(num_sequences):
-        ekf.initialize(config.init_state_mean, config.init_state_cov)
-        flow_mean = config.init_state_mean.copy()
-        flow_cov = config.init_state_cov.copy()
-
-        for t in range(num_steps):
-            control = controls[seq, t]
-            measurement = measurements[seq, t]
-
-            if use_dataset_priors:
-                prior_mean = priors[seq, t]
-            else:
-                prior_mean = motion_fn(flow_mean, control)
-
-            ekf_prior_mean, ekf_prior_cov = ekf.predict(control)
-            ekf_post_mean, ekf_post_cov = ekf.update(measurement)
-            ekf_means[seq, t] = ekf_post_mean
-            ekf_covs[seq, t] = ekf_post_cov
-
-            flow_mean, flow_cov = flow_model.posterior_statistics(
-                prior_mean, measurement, num_samples=samples
-            )
-            flow_means[seq, t] = flow_mean
-            flow_covs[seq, t] = flow_cov
-
-    flat_states = states.reshape(-1, state_dim)
-    flat_priors = priors.reshape(-1, state_dim)
-    flat_measurements = measurements.reshape(-1, measurement_dim)
-    contexts = np.concatenate([flat_priors, flat_measurements], axis=-1)
-    flow_log_prob = flow_model.log_prob(flat_states, contexts).mean()
-
-    ekf_log_probs = []
-    for seq in range(num_sequences):
-        for t in range(num_steps):
-            ekf_log_probs.append(
-                gaussian_log_prob(
-                    states[seq, t],
-                    ekf_means[seq, t],
-                    ekf_covs[seq, t],
-                )
-            )
-    ekf_log_prob = float(np.mean(ekf_log_probs))
-
-    position_rmse_ekf = np.sqrt(
-        np.mean((ekf_means[..., :2] - states[..., :2]) ** 2)
-    )
-    position_rmse_flow = np.sqrt(
-        np.mean((flow_means[..., :2] - states[..., :2]) ** 2)
-    )
-
+    ns, nt, dim = states.shape
+    flow_means = np.empty_like(states)
+    flow_covs = np.empty_like(ekf_covs)
+    sampling_seeds = np.arange(ns * nt, dtype=np.int64).reshape(ns, nt) + seed
+    start = time.perf_counter()
+    for n in range(ns):
+        for t in range(nt):
+            flow_means[n, t], flow_covs[n, t] = model.posterior_statistics(
+                contexts[n, t], num_samples=samples, seed=int(sampling_seeds[n, t]))
+    flow_log_densities = model.log_prob(states.reshape(-1, dim), contexts.reshape(-1, CONTEXT_DIM)).reshape(ns, nt)
+    flow_seconds = time.perf_counter() - start
+    ekf_log_densities = np.array([[gaussian_log_density(states[n,t], ekf_means[n,t], ekf_covs[n,t])
+                                 for t in range(nt)] for n in range(ns)])
+    if not np.isfinite(flow_log_densities).all() or not np.isfinite(ekf_log_densities).all():
+        raise FloatingPointError("Nonfinite log density; no valid metrics produced.")
+    per_sequence_mse_ekf = np.mean((ekf_means[..., :2] - states[..., :2]) ** 2, axis=(1, 2))
+    per_sequence_mse_flow = np.mean((flow_means[..., :2] - states[..., :2]) ** 2, axis=(1, 2))
+    metrics = dict(position_rmse_ekf=float(np.sqrt(per_sequence_mse_ekf.mean())),
+                   position_rmse_flow=float(np.sqrt(per_sequence_mse_flow.mean())),
+                   ekf_log_prob=float(ekf_log_densities.mean()), flow_log_prob=float(flow_log_densities.mean()),
+                   held_out=not bool(overlap), sequences=ns, steps=nt, samples=samples, seed=seed,
+                   context_schema=CONTEXT_SCHEMA, rmse_definition="root mean squared error over both position coordinates",
+                   density_definition="mean log density of the full four-dimensional state in original units")
     results_dir = Path(results_dir)
     results_dir.mkdir(parents=True, exist_ok=True)
-    np.savez_compressed(
-        results_dir / "evaluation.npz",
-        ekf_means=ekf_means,
-        ekf_covs=ekf_covs,
-        flow_means=flow_means,
-        flow_covs=flow_covs,
-        ground_truth=states,
-        flow_log_prob=flow_log_prob,
-        ekf_log_prob=ekf_log_prob,
-        position_rmse_ekf=position_rmse_ekf,
-        position_rmse_flow=position_rmse_flow,
-    )
-
-    metrics = {
-        "position_rmse_ekf": float(position_rmse_ekf),
-        "position_rmse_flow": float(position_rmse_flow),
-        "ekf_log_prob": float(ekf_log_prob),
-        "flow_log_prob": float(flow_log_prob),
-    }
+    np.savez_compressed(results_dir / "evaluation.npz", format_version=2,
+                        flow_contexts=contexts, sampling_seeds=sampling_seeds, dt=float(data["dt"]),
+                        ekf_means=ekf_means, ekf_covs=ekf_covs, flow_means=flow_means, flow_covs=flow_covs,
+                        ground_truth=states, flow_log_densities=flow_log_densities, ekf_log_densities=ekf_log_densities,
+                        per_sequence_mse_ekf=per_sequence_mse_ekf, per_sequence_mse_flow=per_sequence_mse_flow,
+                        dataset_sha256=file_sha256(dataset_path), checkpoint_sha256=file_sha256(flow_checkpoint),
+                        **metrics)
+    details = dict(metrics, dataset_sha256=file_sha256(dataset_path), checkpoint_sha256=file_sha256(flow_checkpoint),
+                   training_metadata=metadata, timing=dict(ekf_context_seconds=ekf_seconds,
+                   flow_sampling_and_scoring_seconds=flow_seconds, note="Flow requires the EKF context stage as well."))
+    (results_dir / "metrics.json").write_text(json.dumps(details, indent=2) + "\n")
     return metrics
 
 
@@ -189,15 +103,16 @@ def run_evaluation(args: argparse.Namespace) -> None:
         device=args.device,
         samples=args.samples,
         use_dataset_priors=args.use_dataset_priors,
+        seed=args.seed, allow_seen_data=args.allow_seen_data,
     )
 
     print(f"Saved evaluation artefacts to {args.results_dir}")
     print(
-        f"RMSE position -> EKF: {results['position_rmse_ekf']:.4f}, "
+        f"Coordinate RMSE -> EKF: {results['position_rmse_ekf']:.4f}, "
         f"Flow: {results['position_rmse_flow']:.4f}"
     )
     print(
-        f"Mean log probability -> EKF: {results['ekf_log_prob']:.4f}, "
+        f"Mean log density -> EKF: {results['ekf_log_prob']:.4f}, "
         f"Flow: {results['flow_log_prob']:.4f}"
     )
 
@@ -217,8 +132,8 @@ def build_parser() -> argparse.ArgumentParser:
     parser.add_argument(
         "--dataset",
         type=Path,
-        default=Path("data/simulation.npz"),
-        help="Path to the dataset generated by --simulate.",
+        default=Path("data/splits/test.npz"),
+        help="Held-out test trajectories.",
     )
     parser.add_argument(
         "--output",
@@ -266,14 +181,17 @@ def build_parser() -> argparse.ArgumentParser:
     parser.add_argument(
         "--use-dataset-priors",
         action="store_true",
-        help="Feed the stored simulator priors to the flow instead of the recursive estimate.",
+        help="Removed unsafe mode: raises an error. Retrain with causal contexts.",
     )
+    parser.add_argument("--allow-seen-data", action="store_true", help="Explicit diagnostic evaluation on seen data; labelled not held out.")
+    parser.add_argument("--threads", type=int, default=1)
     return parser
 
 
 def main() -> None:
     parser = build_parser()
     args = parser.parse_args()
+    torch.set_num_threads(args.threads)
 
     if args.simulate:
         run_simulation(args)

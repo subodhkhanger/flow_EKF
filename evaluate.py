@@ -4,6 +4,7 @@ import argparse
 from pathlib import Path
 
 from main import evaluate_dataset
+import torch
 
 
 def parse_args() -> argparse.Namespace:
@@ -11,7 +12,7 @@ def parse_args() -> argparse.Namespace:
     parser.add_argument(
         "--dataset",
         type=Path,
-        default=Path("data/simulation.npz"),
+        default=Path("data/splits/test.npz"),
         help="Dataset generated via main.py --simulate.",
     )
     parser.add_argument(
@@ -38,13 +39,17 @@ def parse_args() -> argparse.Namespace:
     parser.add_argument(
         "--use-dataset-priors",
         action="store_true",
-        help="Condition the flow on the stored simulator priors instead of the recursive prediction.",
+        help="Removed unsafe mode; raises an error.",
     )
+    parser.add_argument("--seed", type=int, default=17)
+    parser.add_argument("--threads", type=int, default=1)
+    parser.add_argument("--allow-seen-data", action="store_true")
     return parser.parse_args()
 
 
 def main() -> None:
     args = parse_args()
+    torch.set_num_threads(args.threads)
     metrics = evaluate_dataset(
         dataset_path=args.dataset,
         flow_checkpoint=args.flow_checkpoint,
@@ -52,13 +57,14 @@ def main() -> None:
         device=args.device,
         samples=args.samples,
         use_dataset_priors=args.use_dataset_priors,
+        seed=args.seed, allow_seen_data=args.allow_seen_data,
     )
     print(
-        f"RMSE position -> EKF: {metrics['position_rmse_ekf']:.4f}, "
+        f"Coordinate RMSE -> EKF: {metrics['position_rmse_ekf']:.4f}, "
         f"Flow: {metrics['position_rmse_flow']:.4f}"
     )
     print(
-        f"Mean log probability -> EKF: {metrics['ekf_log_prob']:.4f}, "
+        f"Mean log density -> EKF: {metrics['ekf_log_prob']:.4f}, "
         f"Flow: {metrics['flow_log_prob']:.4f}"
     )
 

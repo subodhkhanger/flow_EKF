@@ -8,6 +8,7 @@ import matplotlib.pyplot as plt
 import numpy as np
 from matplotlib import animation
 from matplotlib.patches import Ellipse
+from evaluation_artifacts import load_evaluation
 
 
 def parse_args() -> argparse.Namespace:
@@ -54,7 +55,7 @@ def parse_args() -> argparse.Namespace:
 
 
 def load_sequence(results_path: Path, sequence_index: int) -> Tuple[np.ndarray, np.ndarray, np.ndarray, np.ndarray]:
-    data = np.load(results_path)
+    data = load_evaluation(results_path)
     ground_truth = data["ground_truth"][sequence_index]
     ekf_means = data["ekf_means"][sequence_index]
     flow_means = data["flow_means"][sequence_index]

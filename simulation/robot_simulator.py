@@ -65,6 +65,7 @@ class RobotSimulator:
 
     def __init__(self, config: SimulationConfig, seed: Optional[int] = None) -> None:
         self.config = config
+        self.seed = seed
         self._rng = np.random.default_rng(seed)
         self._F, self._G = self.config.motion_matrix()
 
@@ -84,10 +85,13 @@ class RobotSimulator:
         """Simulate a single trajectory.
 
         Returns a dictionary with state trajectory, controls, measurements, and
-        predicted (prior) means before incorporating the measurement.
+        truth-derived one-step means before process noise. These are privileged
+        diagnostic values and must not be used as filtering inputs.
         """
         cfg = self.config
-        steps = num_steps or cfg.sequence_length
+        steps = cfg.sequence_length if num_steps is None else num_steps
+        if steps < 1:
+            raise ValueError("Sequence length must be positive.")
 
         state = self._rng.multivariate_normal(cfg.init_state_mean, cfg.init_state_cov)
         controls = []
@@ -127,7 +131,10 @@ class RobotSimulator:
         seed: Optional[int] = None,
     ) -> Path:
         """Generate and persist a dataset of trajectories in NPZ format."""
+        if num_sequences < 1:
+            raise ValueError("Number of sequences must be positive.")
         if seed is not None:
+            self.seed = seed
             self._rng = np.random.default_rng(seed)
 
         all_states = []
@@ -148,6 +155,8 @@ class RobotSimulator:
             "measurements": np.array(all_measurements),
             "priors": np.array(all_priors),
             "dt": self.config.dt,
+            "simulation_seed": self.seed if self.seed is not None else -1,
+            "control_std": self.config.control_std,
             "process_noise_cov": self.config.process_noise_cov,
             "measurement_noise_cov": self.config.measurement_noise_cov,
             "init_state_mean": self.config.init_state_mean,

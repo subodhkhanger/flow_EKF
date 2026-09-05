@@ -9,16 +9,12 @@ import numpy as np
 from matplotlib.patches import Ellipse
 
 from flows import FlowBasedFilter
+from evaluation_artifacts import load_evaluation, posterior_samples
+from metrics import coordinate_rmse_per_step
 
 
 def parse_args() -> argparse.Namespace:
     parser = argparse.ArgumentParser(description="Generate evaluation plots.")
-    parser.add_argument(
-        "--dataset",
-        type=Path,
-        default=Path("data/simulation.npz"),
-        help="Dataset produced during simulation.",
-    )
     parser.add_argument(
         "--results-dir",
         type=Path,
@@ -93,19 +89,7 @@ def plot_trajectory(
     plt.close(fig)
 
 
-def plot_posterior(
-    priors: np.ndarray,
-    measurements: np.ndarray,
-    ekf_mean: np.ndarray,
-    ekf_cov: np.ndarray,
-    flow_model: FlowBasedFilter,
-    ground_truth: np.ndarray,
-    output_path: Path,
-    num_samples: int,
-) -> None:
-    context = np.concatenate([priors, measurements], axis=-1)
-    samples = flow_model.sample(context, num_samples=num_samples)
-
+def plot_posterior(samples, ekf_mean, ekf_cov, ground_truth, output_path):
     fig, ax = plt.subplots(figsize=(6, 6))
     ax.scatter(samples[:, 0], samples[:, 1], s=4, alpha=0.2, label="Flow Samples")
     ellipse = covariance_ellipse(
@@ -144,17 +128,15 @@ def plot_error_curves(
     flow_mean: np.ndarray,
     output_path: Path,
 ) -> None:
-    ekf_error = np.sqrt(((ekf_mean[..., :2] - ground_truth[..., :2]) ** 2).sum(axis=-1))
-    flow_error = np.sqrt(((flow_mean[..., :2] - ground_truth[..., :2]) ** 2).sum(axis=-1))
-    ekf_rmse = ekf_error.mean(axis=0)
-    flow_rmse = flow_error.mean(axis=0)
+    ekf_rmse = coordinate_rmse_per_step(ekf_mean, ground_truth)
+    flow_rmse = coordinate_rmse_per_step(flow_mean, ground_truth)
 
     fig, ax = plt.subplots(figsize=(6, 4))
     ax.plot(ekf_rmse, label="EKF RMSE", color="tab:red")
     ax.plot(flow_rmse, label="Flow RMSE", color="tab:blue")
     ax.set_xlabel("Timestep")
-    ax.set_ylabel("Position RMSE")
-    ax.set_title("Position RMSE per Timestep")
+    ax.set_ylabel("Position coordinate RMSE")
+    ax.set_title("Position coordinate RMSE per timestep")
     ax.legend()
     ax.grid(True, alpha=0.3)
     fig.tight_layout()
@@ -170,15 +152,12 @@ def main() -> None:
             f"Missing evaluation artefacts at {eval_path}. Run evaluation first."
         )
 
-    evaluation = np.load(eval_path)
-    dataset = np.load(args.dataset)
+    evaluation = load_evaluation(eval_path, args.flow_checkpoint)
 
     ground_truth = evaluation["ground_truth"]
     ekf_means = evaluation["ekf_means"]
     flow_means = evaluation["flow_means"]
     ekf_covs = evaluation["ekf_covs"]
-    priors = dataset["priors"]
-    measurements = dataset["measurements"]
 
     flow_model = FlowBasedFilter.load(str(args.flow_checkpoint))
 
@@ -194,14 +173,9 @@ def main() -> None:
         args.output_dir / "trajectory_comparison.png",
     )
     plot_posterior(
-        priors[seq, time_idx],
-        measurements[seq, time_idx],
-        ekf_means[seq, time_idx],
-        ekf_covs[seq, time_idx],
-        flow_model,
-        ground_truth[seq, time_idx],
+        posterior_samples(flow_model, evaluation, seq, time_idx, args.samples),
+        ekf_means[seq, time_idx], ekf_covs[seq, time_idx], ground_truth[seq, time_idx],
         args.output_dir / "posterior_comparison.png",
-        num_samples=args.samples,
     )
     plot_error_curves(
         ground_truth,

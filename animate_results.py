@@ -7,17 +7,12 @@ from typing import Tuple
 import matplotlib.pyplot as plt
 import numpy as np
 from matplotlib import animation
+from evaluation_artifacts import load_evaluation
 
 
 def parse_args() -> argparse.Namespace:
     parser = argparse.ArgumentParser(
         description="Animate EKF and flow localization trajectories for sharing."
-    )
-    parser.add_argument(
-        "--dataset",
-        type=Path,
-        default=Path("data/simulation.npz"),
-        help="Path to the simulator dataset (NPZ).",
     )
     parser.add_argument(
         "--results",
@@ -73,15 +68,14 @@ def parse_args() -> argparse.Namespace:
 
 
 def load_data(
-    dataset_path: Path, results_path: Path, sequence_index: int
+    results_path: Path, sequence_index: int
 ) -> Tuple[np.ndarray, np.ndarray, np.ndarray, float]:
-    data = np.load(dataset_path)
-    results = np.load(results_path)
+    results = load_evaluation(results_path)
 
-    states = data["states"][sequence_index]
+    states = results["ground_truth"][sequence_index]
     ekf_means = results["ekf_means"][sequence_index]
     flow_means = results["flow_means"][sequence_index]
-    dt = float(data["dt"])
+    dt = float(results["dt"])
 
     return states, ekf_means, flow_means, dt
 
@@ -100,7 +94,7 @@ def compute_bounds(*arrays: np.ndarray, margin: float = 0.5) -> Tuple[float, flo
 def main() -> None:
     args = parse_args()
     states, ekf_means, flow_means, dt = load_data(
-        args.dataset, args.results, args.sequence_index
+        args.results, args.sequence_index
     )
 
     num_steps = states.shape[0]
